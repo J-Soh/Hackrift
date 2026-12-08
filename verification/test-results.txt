@@ -1,0 +1,118 @@
+TAP version 13
+# Subtest: cached questions in all six dish/language combinations
+ok 1 - cached questions in all six dish/language combinations
+  ---
+  duration_ms: 23.962975
+  type: 'test'
+  ...
+# Subtest: unsupported allergen rejected
+ok 2 - unsupported allergen rejected
+  ---
+  duration_ms: 0.440744
+  type: 'test'
+  ...
+# Subtest: custom dish unavailable without provider
+ok 3 - custom dish unavailable without provider
+  ---
+  duration_ms: 0.747878
+  type: 'test'
+  ...
+# Subtest: custom dish calls mocked Adaption and code owns options
+ok 4 - custom dish calls mocked Adaption and code owns options
+  ---
+  duration_ms: 3.442339
+  type: 'test'
+  ...
+# Subtest: golden path preserves original and correction
+ok 5 - golden path preserves original and correction
+  ---
+  duration_ms: 2.288039
+  type: 'test'
+  ...
+# Subtest: all skipped remain not answered
+ok 6 - all skipped remain not answered
+  ---
+  duration_ms: 0.770812
+  type: 'test'
+  ...
+# Subtest: note-only is uncertain
+ok 7 - note-only is uncertain
+  ---
+  duration_ms: 0.199631
+  type: 'test'
+  ...
+# Subtest: hedging negative tap downgraded even without model
+ok 8 - hedging negative tap downgraded even without model
+  ---
+  duration_ms: 0.626764
+  type: 'test'
+  ...
+# Subtest: invalid option ID rejected
+ok 9 - invalid option ID rejected
+  ---
+  duration_ms: 0.489037
+  type: 'test'
+  ...
+# Subtest: duplicate answer ID rejected
+ok 10 - duplicate answer ID rejected
+  ---
+  duration_ms: 0.553163
+  type: 'test'
+  ...
+# Subtest: model cannot raise unknown to confirmed
+ok 11 - model cannot raise unknown to confirmed
+  ---
+  duration_ms: 0.674517
+  type: 'test'
+  ...
+# Subtest: forbidden language blocked
+ok 12 - forbidden language blocked
+  ---
+  duration_ms: 0.348035
+  type: 'test'
+  ...
+# Subtest: model original echo cannot alter original note
+ok 13 - model original echo cannot alter original note
+  ---
+  duration_ms: 0.23832
+  type: 'test'
+  ...
+# Subtest: validated model preserves deterministic tap meaning
+ok 14 - validated model preserves deterministic tap meaning
+  ---
+  duration_ms: 1.66592
+  type: 'test'
+  ...
+# Subtest: banned response retried then template
+ok 15 - banned response retried then template
+  ---
+  duration_ms: 2.4684
+  type: 'test'
+  ...
+# Subtest: provider HTTP failure uses backup
+ok 16 - provider HTTP failure uses backup
+  ---
+  duration_ms: 1.132597
+  type: 'test'
+  ...
+# Subtest: no model credentials transmitted to response
+ok 17 - no model credentials transmitted to response
+  ---
+  duration_ms: 0.495747
+  type: 'test'
+  ...
+# Subtest: same Adaption endpoint uses Responses protocol for backup model
+ok 18 - same Adaption endpoint uses Responses protocol for backup model
+  ---
+  duration_ms: 0.975731
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 102.393196
