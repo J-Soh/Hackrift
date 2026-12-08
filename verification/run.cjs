@@ -13,9 +13,19 @@ try {
   const cases=JSON.parse(fs.readFileSync(f,'utf8'));
   if(!Array.isArray(cases)||!cases.length||cases.some(c=>!c.name||!c.request||!c.expected||!Object.keys(c.expected).length))throw Error('Evaluation fixture must follow documented schema');
   // eval makes real API calls if local server uses live credentials.
-  require(path.join(out,'scripts/eval.js')).evaluate(cases,process.env.EVAL_BASE_URL||'http://localhost:3000').catch(()=>{process.exitCode=1;}).finally(()=>fs.rmSync(out,{recursive:true,force:true}));
+  require(path.join(out,'scripts/eval.js')).evaluate(cases,process.env.EVAL_BASE_URL||'http://localhost:3000').then(report=>{
+   const dir=path.join(root,'reports');fs.mkdirSync(dir,{recursive:true});
+   fs.writeFileSync(path.join(dir,'evaluation-results.json'),JSON.stringify(report,null,2)+'\n');
+   const fields=['caseName','language','run','passed','source','latencyMs','wordingViolations','errors'];
+   const metrics=['status','uncertainty','original','correction','wording','translationAvailability'];
+   const csv=v=>{let s=String(v??'');if(/^[=+@-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+   const rows=[fields.concat(metrics.flatMap(m=>[m+'_passed',m+'_total'])).map(csv).join(',')];
+   for(const r of report.runs)rows.push(fields.map(k=>k==='errors'?r.errors.join('; '):r[k]).concat(metrics.flatMap(m=>[r.checks[m].passed,r.checks[m].total])).map(csv).join(','));
+   fs.writeFileSync(path.join(dir,'evaluation-results.csv'),'\uFEFF'+rows.join('\r\n')+'\r\n');
+   console.log('Reports: reports/evaluation-results.json and reports/evaluation-results.csv');
+  }).catch(()=>{console.error('Evaluation or report generation failed. Check fixture schema and file permissions.');process.exitCode=1;}).finally(()=>fs.rmSync(out,{recursive:true,force:true}));
  }else{
-  cp.execFileSync(process.execPath,['--test','verification/backend.test.cjs'],{stdio:'inherit',env:{...process.env,BACKEND_BUILD:out,ADAPTION_API_KEY:'',BACKUP_API_KEY:''}});
+  cp.execFileSync(process.execPath,['--test',process.argv[2]==='eval-test'?'verification/eval.test.cjs':'verification/backend.test.cjs'],{stdio:'inherit',env:{...process.env,BACKEND_BUILD:out,ADAPTION_API_KEY:'',BACKUP_API_KEY:''}});
   fs.rmSync(out,{recursive:true,force:true});
  }
 }catch(e){fs.rmSync(out,{recursive:true,force:true});console.error('Verification failed:',e.message);process.exitCode=1;}
