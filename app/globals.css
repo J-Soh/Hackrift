@@ -1831,3 +1831,96 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Live API integration: keep the original visual system and enlarge touch targets. */
+.custom-dish { margin-top: 8px; cursor: text; }
+.demo-card button:disabled { opacity: .55; cursor: not-allowed; }
+.demo-card button:focus-visible, .demo-card input:focus-visible, .demo-card select:focus-visible { outline: 2px solid var(--citron); outline-offset: 3px; }
+.demo-card button, .demo-card .language-chip, .demo-card .quiet-button, .demo-card .edit-answer { min-height: 48px; }
+.vendor-language-row .language-options { flex-wrap: wrap; }
+.listen-button { margin-bottom: 10px; }
+.readback-actions { flex-wrap: wrap; justify-content: flex-end; }
+.edit-answer.reviewed { border-color: var(--citron); color: var(--citron); }
+.owner-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.owner-note p { margin: 4px 0 0; }
+.vendor-screen .note-input { min-height: 48px; font-size: 16px; }
+.question-chinese, .answer-chinese, .readback-vendor { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .readback-row { grid-template-columns: 23px minmax(0,1fr); }
+  .readback-actions { grid-column: 2 / -1; justify-content: flex-start; }
+  .vendor-language-row .language-chip { font-size: 12px; }
+}
+
+.readback-question { display: block; margin-bottom: 5px; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.diner-note { margin: 8px 0 14px; padding-left: 10px; border-left: 2px solid var(--ember); white-space: pre-wrap; overflow-wrap: anywhere; }
+.diner-note small { display: block; margin-top: 6px; font-size: 10px; color: rgba(244, 240, 232, .65); }
+
+
+/* Final accessibility polish: scoped to the conversation prototype. */
+.demo-card button {
+  min-width: 48px;
+  min-height: 48px;
+}
+.demo-card .edit-answer {
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 14px;
+}
+.demo-card .readback-copy .listen-button {
+  display: flex;
+  width: fit-content;
+  margin: 10px 0 0;
+}
+.demo-card .question-english,
+.demo-card .answer-english,
+.demo-card .vendor-header-translation,
+.demo-card .check-intro,
+.demo-card .summary-group p,
+.demo-card .owner-note p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(244, 240, 232, 0.88);
+}
+.demo-card .readback-question {
+  font-size: 24px;
+  line-height: 1.5;
+}
+.demo-card .status-label,
+.demo-card .summary-group h5 {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.demo-card .status-not_answered {
+  color: rgba(244, 240, 232, 0.82);
+}
+.demo-card .changed-note,
+.demo-card .language-note,
+.demo-card .owner-note small,
+.demo-card .diner-note small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.demo-card .language-note,
+.demo-card .owner-note small,
+.demo-card .diner-note small {
+  color: rgba(244, 240, 232, 0.82);
+}
+.demo-card .screen-disclaimer {
+  color: var(--paper);
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 12px;
+  border-left: 2px solid var(--ember);
+  background: rgba(244, 240, 232, 0.05);
+}
+.demo-card .locked-allergen {
+  color: var(--citron);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .demo-card .readback-actions { gap: 8px; }
+  .demo-card .readback-actions .edit-answer { flex: 0 1 auto; }
+  .demo-card .answer-option { overflow-wrap: anywhere; }
+}

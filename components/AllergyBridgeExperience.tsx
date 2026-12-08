@@ -7,160 +7,17 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef, useState } from "react";
 import chiliPhoto from "../asset/chili.jpeg";
 
+import { fetchQuestions, fetchSummary, prepareAnswers } from "../lib/frontendApi";
+import type { QuestionSet, Summary, UiAnswers } from "../lib/frontendApi";
+import type { Lang as Language, Option as OptionId } from "../lib/status";
+import { OPTIONS } from "../lib/status";
+import { COPY, LANGUAGES, TOPIC_TITLE, choiceLabel } from "../lib/strings";
+import { readAloud, stopReading, useReadAloud } from "../lib/readAloud";
+
 type Screen = "setup" | "vendor" | "check";
-type Language = "zh-Hans" | "ms" | "ta";
-type Topic = "topping" | "premade_sauce" | "shared_utensil";
-type OptionId =
-  | "yes_removable"
-  | "yes_not_removable"
-  | "no"
-  | "yes"
-  | "unknown"
-  | "shared"
-  | "separate";
-type DishId = "nasi" | "popiah";
-
-type Answer = {
-  optionId?: OptionId;
-  note: string;
-  history: OptionId[];
-};
-
-type Question = {
-  id: string;
-  topic: Topic;
-  title: string;
-  textEn: string;
-  textVendor: string;
-  item: string;
-  choices: { id: OptionId; vendor: string; english: string }[];
-};
-
-const dishes: Record<DishId, { name: string; vendor: string; sauce: string; topping: string; other: string }> = {
-  nasi: {
-    name: "Nasi lemak",
-    vendor: "椰浆饭",
-    sauce: "sambal",
-    topping: "peanut topping",
-    other: "the sambal",
-  },
-  popiah: {
-    name: "Popiah",
-    vendor: "薄饼",
-    sauce: "sweet sauce",
-    topping: "peanut powder",
-    other: "the other fillings",
-  },
-};
-
-function getQuestions(dishId: DishId): Question[] {
-  const dish = dishes[dishId];
-
-  return [
-    {
-      id: "q1",
-      topic: "topping",
-      title: "Topping",
-      textEn: "Is there peanut in the toppings? Can you leave it out?",
-      textVendor:
-        dishId === "nasi"
-          ? "椰浆饭的配料里有花生吗？可以不放吗？"
-          : "这道菜的配料有花生吗？可以不放吗？",
-      item: dish.topping,
-      choices: [
-        { id: "yes_removable", vendor: "有，可以不放", english: "Yes, can leave it out" },
-        { id: "yes_not_removable", vendor: "有，不能不放", english: "Yes, can't leave it out" },
-        { id: "no", vendor: "没有花生", english: "No peanut" },
-        { id: "unknown", vendor: "不知道", english: "Don't know" },
-      ],
-    },
-    {
-      id: "q2",
-      topic: "premade_sauce",
-      title: "Premade sauce",
-      textEn: `Does the ${dish.sauce} contain peanut?`,
-      textVendor:
-        dishId === "nasi"
-          ? "参巴辣椒里有花生吗？"
-          : "酱料或调味料里有花生吗？",
-      item: dish.sauce,
-      choices: [
-        { id: "yes", vendor: "有", english: "Yes" },
-        { id: "no", vendor: "没有", english: "No" },
-        { id: "unknown", vendor: "不知道", english: "Don't know" },
-      ],
-    },
-    {
-      id: "q3",
-      topic: "shared_utensil",
-      title: "Shared utensil",
-      textEn: `Is the same ladle used for the peanuts and ${dish.other}?`,
-      textVendor:
-        dishId === "nasi"
-          ? "舀花生和舀参巴，是同一个勺子吗？"
-          : "舀花生的勺子，也用来舀别的食物吗？",
-      item: `${dish.topping} and ${dish.other}`,
-      choices: [
-        { id: "shared", vendor: "同一个", english: "Same one" },
-        { id: "separate", vendor: "分开的", english: "Separate" },
-        { id: "unknown", vendor: "不知道", english: "Don't know" },
-      ],
-    },
-  ];
-}
-
-function statusFor(answer?: Answer): "confirmed" | "uncertain" | "not_answered" {
-  if (!answer?.optionId) return "not_answered";
-  return answer.optionId === "unknown" ? "uncertain" : "confirmed";
-}
-
-function readbackFor(question: Question, optionId: OptionId, dishId: DishId): string {
-  if (question.topic === "topping") {
-    const topping = dishId === "nasi" ? "花生" : "花生粉";
-    if (optionId === "yes_removable") {
-      return dishId === "nasi" ? "配料有花生，可以不放。" : "配料有花生粉，可以不放。";
-    }
-    if (optionId === "yes_not_removable") return `配料有${topping}，不能不放。`;
-    if (optionId === "no") return "配料没有花生。";
-    return "不知道。";
-  }
-  if (question.topic === "premade_sauce") {
-    const sauce = dishId === "nasi" ? "参巴" : "甜酱";
-    if (optionId === "yes") return `${sauce}里有花生。`;
-    if (optionId === "no") return `${sauce}里没有花生。`;
-    return `${sauce}有没有花生：不知道。`;
-  }
-  const utensils = dishId === "nasi" ? "花生和参巴" : "花生粉和其他馅料";
-  if (optionId === "shared") return `${utensils}用同一个勺子。`;
-  if (optionId === "separate") return `${utensils}用不同的勺子。`;
-  return "不知道。";
-}
-
-function summaryFor(question: Question, optionId: OptionId): string {
-  if (optionId === "unknown") {
-    if (question.topic === "shared_utensil") {
-      return `The stall owner doesn't know whether the same utensil is used for ${question.item}.`;
-    }
-    return `The stall owner doesn't know whether peanut is in the ${question.item}.`;
-  }
-  if (question.topic === "topping") {
-    if (optionId === "yes_removable") {
-      return `The stall owner says peanut is in the ${question.item} and can be left out.`;
-    }
-    if (optionId === "yes_not_removable") {
-      return `The stall owner says peanut is in the ${question.item} and cannot be left out.`;
-    }
-    return `The stall owner says there is no peanut in the ${question.item}.`;
-  }
-  if (question.topic === "premade_sauce") {
-    return optionId === "yes"
-      ? `The stall owner says the ${question.item} contains peanut.`
-      : `The stall owner says the ${question.item} does not contain peanut.`;
-  }
-  return optionId === "shared"
-    ? `The stall owner says the same utensil is used for ${question.item}.`
-    : `The stall owner says separate utensils are used for ${question.item}.`;
-}
+type DishId = "nasi" | "popiah" | "custom";
+const englishHeader = "Hello! This customer has a severe peanut allergy. Even a little is a problem. Please answer three questions. Thank you!";
+const statusLabel = {confirmed: "Confirmed by the stall owner", uncertain: "Not known", not_answered: "Not answered"};
 
 function ArrowIcon({ diagonal = false }: { diagonal?: boolean }) {
   return (
@@ -193,12 +50,22 @@ export default function AllergyBridgeExperience() {
   const [screen, setScreen] = useState<Screen>("setup");
   const [dishId, setDishId] = useState<DishId>("nasi");
   const [language, setLanguage] = useState<Language>("zh-Hans");
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [answers, setAnswers] = useState<UiAnswers>({});
+  const [submitted, setSubmitted] = useState<UiAnswers | null>(null);
   const [editingQuestion, setEditingQuestion] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-
-  const questions = getQuestions(dishId);
-  const dish = dishes[dishId];
+  const [busy, setBusy] = useState<"questions" | "summary" | null>(null);
+  const requestLock = useRef(false);
+  const [customDish, setCustomDish] = useState("");
+  const [questionSet, setQuestionSet] = useState<QuestionSet | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [sessionId, setSessionId] = useState("");
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  const mandarinVoice = useReadAloud("zh-CN");
+  const englishVoice = useReadAloud("en");
+  const questions = questionSet?.questions ?? [];
+  const dishName = dishId === "nasi" ? "Nasi lemak" : dishId === "popiah" ? "Popiah" : customDish.trim();
+  const copy = COPY[language];
 
   useGSAP(
     () => {
@@ -293,49 +160,41 @@ export default function AllergyBridgeExperience() {
   );
 
   function chooseOption(questionId: string, optionId: OptionId) {
-    setAnswers((current) => {
-      const previous = current[questionId] ?? { note: "", history: [] };
-      const history =
-        previous.optionId && previous.optionId !== optionId
-          ? [...previous.history, previous.optionId]
-          : previous.history;
-      return { ...current, [questionId]: { ...previous, optionId, history } };
-    });
+    setAnswers(current => ({...current, [questionId]: {...(current[questionId] ?? {note: "", history: []}), optionId}}));
   }
-
   function updateNote(questionId: string, note: string) {
-    setAnswers((current) => ({
-      ...current,
-      [questionId]: { ...(current[questionId] ?? { history: [] }), note },
-    }));
+    setAnswers(current => ({...current, [questionId]: {...(current[questionId] ?? {history: []}), note}}));
   }
-
-  function startDemo() {
-    if (language !== "zh-Hans") {
-      setNotice("The scripted question set is currently available in Mandarin only.");
-      return;
-    }
-    setNotice("");
-    setEditingQuestion(null);
-    setScreen("vendor");
+  function clearOption(questionId: string) {
+    setAnswers(current => ({...current, [questionId]: {...(current[questionId] ?? {note: "", history: []}), optionId: undefined}}));
   }
-
-  function finishEditing() {
-    setEditingQuestion(null);
-    setScreen("check");
+  function resetConversation() {
+    stopReading(); setAnswers({}); setSubmitted(null); setEditingQuestion(null); setSummary(null); setReviewed([]); setQuestionSet(null); setNotice("");
   }
-
-  function beginCorrection(questionId: string) {
-    setEditingQuestion(questionId);
-    setScreen("vendor");
+  async function loadQuestions(nextLanguage: Language, switching = false) {
+    if (requestLock.current) return;
+    if (!dishName || dishName.length > 100) { setNotice("Enter a dish name (1–100 characters)."); return; }
+    if (switching && Object.values(answers).some(a => a.optionId || a.note) && !window.confirm("Switching language starts a new answer set and clears existing answers and notes. Continue?")) return;
+    requestLock.current = true; setBusy("questions"); setNotice(""); stopReading();
+    try {
+      const result = await fetchQuestions(dishName, nextLanguage);
+      resetConversation(); setQuestionSet(result); setLanguage(nextLanguage); setSessionId(Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")); setScreen("vendor");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not load questions."); }
+    finally { requestLock.current = false; setBusy(null); }
   }
-
-  function restartDemo() {
-    setAnswers({});
-    setEditingQuestion(null);
-    setScreen("setup");
-    setNotice("");
+  async function finishAnswers() {
+    if (!questionSet || requestLock.current) return;
+    requestLock.current = true; setBusy("summary"); setNotice(""); stopReading();
+    const prepared = prepareAnswers(questions, answers, submitted);
+    try {
+      const result = await fetchSummary(sessionId, dishName, language, questionSet, prepared);
+      setAnswers(prepared); setSubmitted(prepared); setSummary(result); setReviewed([]); setEditingQuestion(null); setScreen("check");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not prepare read-back."); }
+    finally { requestLock.current = false; setBusy(null); }
   }
+  function beginCorrection(questionId: string) { stopReading(); setNotice(""); setEditingQuestion(questionId); setScreen("vendor"); }
+  function cancelCorrection() { if (submitted) setAnswers(submitted); setEditingQuestion(null); setNotice(""); setScreen("check"); }
+  function restartDemo() { resetConversation(); setScreen("setup"); }
 
   return (
     <div className="site-shell" ref={rootRef}>
@@ -484,7 +343,7 @@ export default function AllergyBridgeExperience() {
               <span className="clarity-number">03</span>
               <span className="status-mark status-missed" aria-hidden="true">—</span>
               <h3>Not answered</h3>
-              <p>What was skipped or was not part of the questions.</p>
+              <p>What the stall owner skipped. Items not asked are listed separately.</p>
               <span className="card-bottom-label">STILL TO ASK</span>
             </article>
           </div>
@@ -495,7 +354,7 @@ export default function AllergyBridgeExperience() {
 
         <section className="demo-section" id="demo" aria-labelledby="demo-title">
           <div className="demo-heading">
-            <p className="eyebrow">A front-end prototype · No account needed</p>
+            <p className="eyebrow">AI-assisted prototype · No account needed</p>
             <h2 id="demo-title">See the conversation<br />from both sides.</h2>
             <p>Set up the dish, answer as the stall owner, then check what was understood together.</p>
             <div className="demo-steps" aria-label={`Current step: ${screen}`}>
@@ -505,9 +364,9 @@ export default function AllergyBridgeExperience() {
             </div>
           </div>
 
-          <div className="demo-card" aria-live="polite">
+          <div className="demo-card" aria-busy={!!busy}>
             <div className="demo-card-topline">
-              <span>ALLERGYBRIDGE · SCRIPTED DEMO</span>
+              <span>ALLERGYBRIDGE · AI PROTOTYPE</span>
               <span>{screen === "setup" ? "DINER" : screen === "vendor" ? "STALL OWNER" : "TOGETHER"}</span>
             </div>
 
@@ -518,7 +377,7 @@ export default function AllergyBridgeExperience() {
                 <div className="setup-allergy">
                   <span className="selected-check" aria-hidden="true">✓</span>
                   <span>Peanut</span>
-                  <span className="locked-allergen">Coming soon</span>
+                  <span className="locked-allergen">Supported</span>
                 </div>
                 <p className="field-label">STRICTNESS</p>
                 <div className="strictness-option">
@@ -530,42 +389,29 @@ export default function AllergyBridgeExperience() {
                   id="dish-select"
                   className="dish-select"
                   value={dishId}
+                  disabled={!!busy}
                   onChange={(event) => {
                     setDishId(event.target.value as DishId);
-                    setAnswers({});
+                    resetConversation();
                   }}
                 >
                   <option value="nasi">Nasi lemak — 椰浆饭</option>
                   <option value="popiah">Popiah — 薄饼</option>
+                  <option value="custom">Type another dish</option>
                 </select>
+                {dishId === "custom" && <input className="dish-select custom-dish" aria-label="Custom dish name" placeholder="e.g. Chicken rice" value={customDish} maxLength={100} disabled={!!busy} onChange={e => setCustomDish(e.target.value)} />}
 
-                <fieldset className="language-picker">
+                <fieldset disabled={!!busy} className="language-picker">
                   <legend className="field-label">STALL OWNER&apos;S LANGUAGE</legend>
                   <div className="language-options">
-                    <button
-                      type="button"
-                      className={`language-chip ${language === "zh-Hans" ? "selected" : ""}`}
-                      aria-pressed={language === "zh-Hans"}
-                      onClick={() => {
-                        setLanguage("zh-Hans");
-                        setNotice("");
-                      }}
-                    >
-                      中文 <span>{language === "zh-Hans" ? "✓" : ""}</span>
-                    </button>
-                    <button type="button" className="language-chip draft" disabled aria-label="Bahasa Melayu, draft translation">
-                      Bahasa Melayu <span>DRAFT</span>
-                    </button>
-                    <button type="button" className="language-chip draft" disabled aria-label="Tamil, draft translation">
-                      தமிழ் <span>DRAFT</span>
-                    </button>
+                    {LANGUAGES.map(lang => <button key={lang.id} type="button" className={`language-chip ${language === lang.id ? "selected" : ""}`} aria-pressed={language === lang.id} onClick={() => {setLanguage(lang.id); setNotice("");}}>{lang.label} <span>{language === lang.id ? "✓" : ""}</span></button>)}
                   </div>
-                  <p className="language-note">Mandarin is the scripted demo language; wording still needs bilingual review. Malay and Tamil need fluent review.</p>
+                  <p className="language-note">Prototype translations require fluent-speaker review before real-world use.</p>
                 </fieldset>
 
                 {notice && <p className="form-notice" role="status">{notice}</p>}
-                <button className="button button-primary demo-submit" type="button" onClick={startDemo}>
-                  Show the stall owner <ArrowIcon />
+                <button className="button button-primary demo-submit" type="button" disabled={!!busy} onClick={() => void loadQuestions(language)}>
+                  {busy === "questions" ? "Generating questions…" : "Show the stall owner"} <ArrowIcon />
                 </button>
                 <p className="screen-disclaimer">AllergyBridge helps you ask. It does not tell you whether food is safe.</p>
               </section>
@@ -574,12 +420,13 @@ export default function AllergyBridgeExperience() {
             {screen === "vendor" && (
               <section className="demo-screen vendor-screen" aria-labelledby="vendor-title">
                 <div className="vendor-language-row">
-                  <span>中文 <b>·</b> Bahasa Melayu <b>·</b> தமிழ்</span>
-                  <span className="language-current">中文 ✓</span>
+                  <div className="language-options">{LANGUAGES.map(lang => <button key={lang.id} type="button" className={`language-chip ${language === lang.id ? "selected" : ""}`} aria-pressed={language === lang.id} disabled={!!busy || !!editingQuestion || language === lang.id} onClick={() => void loadQuestions(lang.id, true)}>{lang.label}</button>)}</div>
                 </div>
-                <p className="screen-kicker">02 / STALL OWNER ANSWERS · {dish.name.toUpperCase()}</p>
-                <h3 id="vendor-title" lang="zh-Hans">您好！这位顾客对花生严重过敏，一点点也不可以。请帮忙回答三个问题，谢谢！</h3>
-                <p className="vendor-header-translation">Hello! This customer has a severe peanut allergy. Even a little is a problem. Please answer three questions. Thank you!</p>
+                <p className="screen-kicker">02 / STALL OWNER ANSWERS · {dishName.toUpperCase()} · <span lang={language}>{questionSet?.dish_vendor}</span></p>
+                <p className="language-note">{questionSet?.source === "fallback" ? "Cached demo questions — API unavailable." : questionSet?.source === "cache" ? "Cached demo questions" : "AI-generated questions — wording needs review"}</p>
+                <h3 id="vendor-title" lang={language}>{copy.header}</h3>
+                {language === "zh-Hans" && mandarinVoice && <button className="edit-answer" type="button" disabled={!!busy} onClick={() => readAloud(copy.header,"zh-CN")}>🔊 {copy.listen}</button>}
+                <p className="vendor-header-translation">{englishHeader}</p>
                 {editingQuestion && (
                   <div className="edit-banner">
                     <span>✎</span> Changing one answer · select a replacement, then return to the read-back.
@@ -587,19 +434,21 @@ export default function AllergyBridgeExperience() {
                 )}
                 <div className="vendor-questions">
                   {questions.map((question, index) => {
+                    if (editingQuestion && editingQuestion !== question.id) return null;
                     const answer = answers[question.id] ?? { note: "", history: [] };
                     return (
-                      <fieldset className="vendor-question" key={question.id}>
+                      <fieldset className="vendor-question" key={question.id} disabled={!!busy}>
                         <legend>
                           <span className="question-count">0{index + 1}</span>
                           <span className="question-prompt">
-                            <span className="question-chinese" lang="zh-Hans">{question.textVendor}</span>
-                            <span className="question-english">{question.textEn}</span>
+                            <span className="question-chinese" lang={language}>{question.text_vendor}</span>
+                            <span className="question-english">{question.text_en}</span>
                           </span>
-                          <span className="question-topic">{question.title}</span>
+                          <span className="question-topic">{TOPIC_TITLE[question.topic]}</span>
                         </legend>
+                        {language === "zh-Hans" && mandarinVoice && <button className="edit-answer listen-button" type="button" onClick={() => readAloud(question.text_vendor,"zh-CN")}>🔊 {copy.listen}</button>}
                         <div className="answer-options">
-                          {question.choices.map((choice) => (
+                          {OPTIONS[question.topic].map((option) => { const choice = {id: option, ...choiceLabel(language, question.topic, option)}; return (
                             <button
                               className={`answer-option ${answer.optionId === choice.id ? "is-selected" : ""}`}
                               type="button"
@@ -607,12 +456,13 @@ export default function AllergyBridgeExperience() {
                               aria-pressed={answer.optionId === choice.id}
                               onClick={() => chooseOption(question.id, choice.id)}
                             >
-                              <span className="answer-chinese" lang="zh-Hans">{choice.vendor}</span>
+                              <span className="answer-chinese" lang={language}>{choice.vendor}</span>
                               <span className="answer-english">{choice.english}</span>
                             </button>
-                          ))}
+                          ); })}
                         </div>
-                        <label className="note-toggle" htmlFor={`${question.id}-note`}>＋ 补充一句 <span>/ Add a note (optional)</span></label>
+                        {!submitted?.[question.id]?.optionId && answer.optionId && <button className="quiet-button" type="button" onClick={() => clearOption(question.id)}>Clear selection / skip</button>}
+                        <label className="note-toggle" htmlFor={`${question.id}-note`}>＋ {copy.addNote} <span>/ Add a note (optional)</span></label>
                         <input
                           id={`${question.id}-note`}
                           className="note-input"
@@ -626,87 +476,55 @@ export default function AllergyBridgeExperience() {
                     );
                   })}
                 </div>
+                {notice && <p className="form-notice" role="alert">{notice}</p>}
+                {busy && <p className="form-notice" role="status">{busy === "questions" ? "Loading questions…" : "Preparing the read-back and translations…"}</p>}
                 <div className="vendor-actions">
-                  {editingQuestion ? (
-                    <button className="button button-primary demo-submit" type="button" onClick={finishEditing}>
-                      Return to read-back <ArrowIcon />
-                    </button>
-                  ) : (
-                    <button className="button button-primary demo-submit" type="button" onClick={() => setScreen("check")}>
-                      好了 <span>/ Done</span> <ArrowIcon />
-                    </button>
-                  )}
-                  <button className="quiet-button" type="button" onClick={() => setScreen("setup")}>Back to setup</button>
+                  <button className="button button-primary demo-submit" type="button" disabled={!!busy} onClick={() => void finishAnswers()}>
+                    {busy === "summary" ? "Preparing read-back…" : editingQuestion ? "Return to read-back" : copy.done} {!editingQuestion && !busy && <span>/ Done</span>} <ArrowIcon />
+                  </button>
+                  <button className="quiet-button" type="button" disabled={!!busy} onClick={editingQuestion || submitted ? cancelCorrection : restartDemo}>{editingQuestion || submitted ? "Cancel changes" : "Back to setup"}</button>
                 </div>
               </section>
             )}
 
-            {screen === "check" && (
+            {screen === "check" && summary && (
               <section className="demo-screen check-screen" aria-labelledby="check-title">
                 <p className="screen-kicker">03 / CHECK TOGETHER</p>
-                <h3 id="check-title"><span lang="zh-Hans">我们这样理解，对吗？</span><br /><span className="check-title-english">Did we get this right?</span></h3>
+                <h3 id="check-title"><span lang={language}>{copy.heading}</span><br /><span className="check-title-english">Did we get this right?</span></h3>
                 <p className="check-intro">The stall owner checks the read-back first. The diner can review each answer below.</p>
 
+                <p className="language-note" role="status">{summary.source === "template" ? "AI unavailable — rule-based read-back. Original notes are retained without machine translation." : summary.source === "backup" ? "AI-assisted read-back · Backup model" : "AI-assisted read-back · Primary model"}</p>
                 <div className="readback-list">
-                  {questions.map((question, index) => {
-                    const answer = answers[question.id];
-                    const status = statusFor(answer);
-                    const choice = question.choices.find((item) => item.id === answer?.optionId);
-                    return (
-                      <article className="readback-row" key={question.id}>
-                        <span className="question-count">0{index + 1}</span>
-                        <div className="readback-copy">
-                          <p className="readback-vendor" lang="zh-Hans">
-                            {answer?.optionId ? readbackFor(question, answer.optionId, dishId) : "—"}
-                          </p>
-                          <span className={`status-label status-${status}`}>
-                            {status === "confirmed" ? "Confirmed by the stall owner" : status === "uncertain" ? "Not known" : "Not answered"}
-                          </span>
-                          {answer?.history.length ? (
-                            <p className="changed-note">Changed by the stall owner · previous answer: {question.choices.find((item) => item.id === answer.history[answer.history.length - 1])?.english}</p>
-                          ) : null}
-                        </div>
-                        <div className="readback-actions">
-                          {answer?.optionId && <span className="correct-mark" aria-label="Read-back present">✓</span>}
-                          <button className="edit-answer" type="button" onClick={() => beginCorrection(question.id)}>
-                            ✎ 改 <span>Edit</span>
-                          </button>
-                        </div>
-                        {choice && answer?.note.trim() && (
-                          <p className="owner-note">
-                            <span lang="zh-Hans">{answer.note}</span>
-                            <small>Owner&apos;s words · machine translation not connected</small>
-                          </p>
-                        )}
-                      </article>
-                    );
-                  })}
+                  {summary.items.map((item, index) => (
+                    <article className="readback-row" key={item.question_id}>
+                      <span className="question-count">0{index + 1}</span>
+                      <div className="readback-copy">
+                        <span className="readback-question" lang={language}>{questions[index]?.text_vendor}</span>
+                        <span className="question-english">{questions[index]?.text_en}</span>
+                        <p className="readback-vendor" lang={language}>{item.readback_vendor}</p>
+                        <span className={`status-label status-${item.status}`}>{statusLabel[item.status]}</span>
+                        {item.changed_from && <p className="changed-note">{copy.changed} / Changed by the stall owner · previous answer: <s>{item.changed_from.meaning_en}</s></p>}
+                        {item.status_reason && <p className="language-note">{item.status_reason}</p>}
+                        {language === "zh-Hans" && mandarinVoice && <button className="edit-answer listen-button" type="button" onClick={() => readAloud(`${questions[index]?.text_vendor ?? ""} ${item.readback_vendor}`,"zh-CN")}>🔊 {copy.listen}</button>}
+                      </div>
+                      <div className="readback-actions">
+                        <button className={`edit-answer ${reviewed.includes(item.question_id) ? "reviewed" : ""}`} type="button" aria-pressed={reviewed.includes(item.question_id)} aria-label={`Confirm read-back for question ${index+1}`} onClick={() => setReviewed(old => old.includes(item.question_id) ? old.filter(id => id !== item.question_id) : [...old,item.question_id])}>✓ {copy.correct}</button>
+                        <button className="edit-answer" type="button" aria-label={`Edit question ${index+1}`} onClick={() => beginCorrection(item.question_id)}>✎ {copy.change} <span>Edit</span></button>
+                      </div>
+                      {item.vendor_original !== null && <div className="owner-note"><small>Owner&apos;s original words</small><span lang={language}>{item.vendor_original}</span>{item.translation_en ? <><small>Machine translation · pending review</small><p lang="en">{item.translation_en}</p></> : <small>Machine translation unavailable — original retained</small>}</div>}
+                    </article>
+                  ))}
                 </div>
 
                 <div className="diner-summary">
                   <h4>FOR THE DINER</h4>
-                  {(["confirmed", "uncertain", "not_answered"] as const).map((status) => {
-                    const listed = questions.filter((question) => statusFor(answers[question.id]) === status);
+                  {englishVoice && <button className="edit-answer listen-button" type="button" onClick={() => readAloud(summary.items.map(item => item.summary_en).join(" ") + " Not asked: " + summary.not_asked_en.join(", ") + ". This shows what the stall owner said. It does not say the food is safe. Decide using your own allergy plan.","en")}>🔊 Listen in English</button>}
+                  {(["confirmed", "uncertain", "not_answered"] as const).map(status => {
+                    const listed = summary.items.filter(item => item.status === status);
                     if (!listed.length) return null;
-                    const heading = status === "confirmed" ? "Confirmed by the stall owner" : status === "uncertain" ? "Not known" : "Not answered";
-                    return (
-                      <div className="summary-group" key={status}>
-                        <h5>{heading}</h5>
-                        {listed.map((question) => {
-                          const optionId = answers[question.id]?.optionId;
-                          return (
-                            <p key={question.id}>
-                              {optionId ? summaryFor(question, optionId) : `${question.textEn} — no answer recorded.`}
-                            </p>
-                          );
-                        })}
-                      </div>
-                    );
+                    return <div className="summary-group" key={status}><h5>{statusLabel[status]}</h5>{listed.map(item => <div key={item.question_id}><p>{item.summary_en}</p>{item.vendor_original !== null && <div className="diner-note"><small>Owner&apos;s original words</small><p lang={language}>{item.vendor_original}</p>{item.translation_en ? <><small>Machine translation · pending review</small><p lang="en">{item.translation_en}</p></> : <small>Machine translation unavailable — original retained</small>}</div>}</div>)}</div>;
                   })}
-                  <div className="summary-group not-asked-group">
-                    <h5>Not asked</h5>
-                    <p>Cooking oil · Anything else on the plate</p>
-                  </div>
+                  <div className="summary-group not-asked-group"><h5>Not asked</h5><p>{summary.not_asked_en.join(" · ")}</p></div>
                 </div>
 
                 <p className="screen-disclaimer">This shows what the stall owner said. It does not say the food is safe. Decide using your own allergy plan.</p>
@@ -714,7 +532,7 @@ export default function AllergyBridgeExperience() {
                   <button className="button button-primary demo-submit" type="button" onClick={restartDemo}>
                     Start another conversation <ArrowIcon />
                   </button>
-                  <button className="quiet-button" type="button" onClick={() => setScreen("vendor")}>Back to answers</button>
+                  <button className="quiet-button" type="button" onClick={() => {stopReading(); setEditingQuestion(null); setScreen("vendor");}}>Back to answers</button>
                 </div>
               </section>
             )}
@@ -723,7 +541,7 @@ export default function AllergyBridgeExperience() {
             <span className="demo-side-number">{screen === "setup" ? "01" : screen === "vendor" ? "02" : "03"}</span>
             <p>{screen === "setup" ? "Diner holds the phone" : screen === "vendor" ? "Turn the phone to the stall owner" : "Check the read-back together"}</p>
             <span className="demo-side-rule" />
-            <span className="demo-side-caption">A SCRIPTED FRONT-END PREVIEW</span>
+            <span className="demo-side-caption">AI-ASSISTED COMMUNICATION PROTOTYPE</span>
           </div>
         </section>
       </main>
