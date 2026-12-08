@@ -2,11 +2,14 @@
 
 **Ask clearly. Check together. Make informed decisions.**
 
+![Automated tests](https://img.shields.io/badge/automated_tests-38%2F38-brightgreen) ![Baseline evaluation](https://img.shields.io/badge/live_baseline_runs-12%2F12-brightgreen) ![Vendor languages](https://img.shields.io/badge/vendor_languages-3-blue)
+
 A mobile-first, AI-assisted allergy communication prototype for Singapore's hawker centres, built for **HackRift 2026**. AllergyBridge helps English-speaking diners with a peanut allergy ask dish-specific questions in a stall owner's language, collect their answers, and review a shared bilingual read-back.
 
 > **Prototype only.** AllergyBridge communicates what a stall owner says; it does not verify ingredients, assess medical risk, certify food, or replace a diner's own allergy management plan. Machine translations require human review.
 
-**Repository:** [J-Soh/Hackrift](https://github.com/J-Soh/Hackrift) · **Local demo:** `http://localhost:3000` · **Hosted demo:** Pending deployment verification
+**Repository:** [J-Soh/Hackrift](https://github.com/J-Soh/Hackrift) 
+**Local demo:** `http://localhost:3000` 
 
 ---
 
@@ -33,6 +36,7 @@ The prototype focuses on peanut allergy, English-speaking diners and three vendo
 | Allergen terminology validation | Checks that generated questions contain the required peanut terminology |
 | Mobile accessibility | Responsive layout, larger touch targets, clearer labels, and Mandarin/English read-aloud where browser voices are available |
 | Privacy-conscious design | No accounts, application database or analytics; conversation state is held in React memory |
+| Evaluation framework | Repeatable summary evaluation, per-language metrics, latency and response-source tracking, and JSON/CSV reports |
 
 ### Supported languages and scope
 
@@ -137,7 +141,19 @@ npm ci
 
 ### Configure environment variables
 
-Create `.env.local` in the project root and copy the following template. Insert your own authorised API key locally; do not commit or share it.
+Copy the committed [`.env.example`](.env.example) to `.env.local` in the project root. Do not overwrite an existing local configuration unless you intend to replace it.
+
+```bash
+cp .env.example .env.local
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+The template contains the following configuration. Insert your own authorised API keys only in `.env.local`; do not commit or share them.
 
 ```dotenv
 ADAPTION_BASE_URL=https://api.prod.adaptionlabs.ai/api/v1
@@ -153,7 +169,7 @@ LLM_MAX_OUTPUT_TOKENS=4096
 LLM_DEBUG=0
 ```
 
-Use the same authorised key for both models only if it has access to both. Keep environment variables server-side; never prefix these credentials with `NEXT_PUBLIC_`. The repository ignores `.env.local`. A missing provider configuration allows cached questions and deterministic summaries but not live custom question generation or note translation.
+Use the same authorised key for both models only if it has access to both. Keep environment variables server-side; never prefix these credentials with `NEXT_PUBLIC_`. The repository ignores `.env.local` and tracks `.env.example` with empty key placeholders. Rotate any previously exposed credential before deployment. A missing provider configuration allows cached questions and deterministic summaries but not live custom question generation or note translation.
 
 The timeout shown is the configuration used during development, per model attempt, not a guaranteed end-to-end response time. Choose an appropriate timeout for the deployment platform's request limit and test fallback behaviour there.
 
@@ -251,14 +267,29 @@ Both endpoints return HTTP 400 for invalid requests. Custom question generation 
 From the project root:
 
 ```bash
-node verification/run.cjs
-node --test verification/frontend.test.cjs
+npm test
+node verification/run.cjs eval-test
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-The backend and frontend integration suites use mocked provider responses and actual route/transport functions. They do not replace live AI, browser or translation quality testing.
+`npm test` runs the backend and frontend suites (33 tests). The separate `eval-test` command runs the five evaluator tests, for a combined total of 38. No running development server or live provider credits are required for these automated suites.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run test:backend` | Backend regression tests |
+| `npm run test:frontend` | Frontend integration tests |
+| `npm test` | Both backend and frontend suites |
+| `node verification/run.cjs eval-test` | Evaluation framework tests |
+| `npm run eval` | Four baseline cases, three requests per case; requires a running server |
+| `npm run typecheck` | TypeScript checks |
+| `npm run lint` | ESLint checks |
+| `npm run build` | Production compilation |
+
+Windows PowerShell users can substitute `npm.cmd` for `npm` in these commands.
+
+The backend and frontend integration suites exercise actual route/transport functions with mocked providers. Evaluator tests use deliberately simulated failures to confirm that incorrect status, altered notes, missing corrections, prohibited wording and HTTP errors are detected. Their intermediate metrics are not live model results.
 
 ### Latest verified local results — 8 December 2026
 
@@ -266,7 +297,8 @@ The backend and frontend integration suites use mocked provider responses and ac
 | --- | --- |
 | Backend regression tests | 22/22 passed |
 | Frontend integration tests | 11/11 passed |
-| Total automated tests | **33/33 passed** |
+| Evaluation framework tests | 5/5 passed |
+| Total automated tests | **38/38 passed** |
 | TypeScript | Passed, zero errors |
 | ESLint | Passed, zero reported errors or warnings |
 | Next.js production build | Passed |
@@ -275,9 +307,86 @@ The backend and frontend integration suites use mocked provider responses and ac
 | Live automatic model failover | Gemma successfully handled a summary after simulated primary model failure |
 | Mobile layout | Initial setup and read-back screens inspected in Chrome device emulation; complete real-device HTTPS testing pending |
 
-These results are from the team's local terminal and manual testing, not a CI certification. The recorded test evidence in the repository may lag behind the latest local run. A non-blocking Next.js workspace warning about an external lockfile was observed in the local environment.
+These are local verification results, not a CI certification. See [automated test evidence](verification/test-results.txt). A non-blocking Next.js workspace warning about an external lockfile was observed in the local environment.
 
-### Observed live summary response times
+### Live baseline evaluation — 8 December 2026
+
+**Four synthetic Mandarin scenarios × three repeated requests = 12 live summary requests.** All four cases and all 12 runs passed the configured checks. The baseline is separate from the 38 automated tests.
+
+| Scenario | Passed runs |
+| --- | ---: |
+| Removable topping | 3/3 |
+| Unknown sauce | 3/3 |
+| Shared utensil | 3/3 |
+| Corrected topping | 3/3 |
+| **Total** | **12/12** |
+
+| Evaluation metric | Passed / evaluated | Observed result |
+| --- | ---: | ---: |
+| Status classification | 36/36 | 100% |
+| Uncertainty preservation | 3/3 | 100% |
+| Original note preservation | 36/36 | 100% |
+| Correction history | 3/3 | 100% |
+| Prohibited wording checks | 36/36 | 100% |
+| Translation availability | 12/12 | 100% |
+| Items with detected prohibited wording | 0 | Zero detected |
+
+| Response source | Requests |
+| --- | ---: |
+| Primary (SEA-LION) | 12 |
+| Backup (Gemma) | 0 |
+| Deterministic template | 0 |
+| Unavailable | 0 |
+
+| Client-observed response latency | Result |
+| --- | ---: |
+| Mean | 7.191 s |
+| Median | 7.284 s |
+| Maximum | 9.571 s |
+
+**Interpretation:** these percentages apply only to the four starter fixtures and the conditions checked. Status scoring covers explicitly specified expected statuses and fully skipped questions; correction checks cover inputs with correction history. Wording checks count returned items with valid fields, while missing items fail a run separately. Translation availability measures the presence of a translation, not correctness or a pass requirement. Response source is reported by the API. No backup was needed in this baseline; failover was demonstrated in a separate live test. These results do not establish general multilingual accuracy, exhaustive safety-claim detection, or real-world food suitability.
+
+### Reproduce the baseline and export reports
+
+Start the application in one terminal with live provider credentials configured:
+
+```bash
+npm run dev
+```
+
+In a second terminal:
+
+```bash
+npm run eval
+```
+
+This is equivalent to:
+
+```bash
+node verification/run.cjs eval verification/eval-fixtures.json
+```
+
+The upgraded evaluator checks expected statuses, uncertainty, original notes, correction history and prohibited wording, tracks translation availability and response sources, and calculates client-observed latency across attempted requests. It also reports metrics by vendor language. A case passes only when all three runs pass. A deterministic template may pass the configured checks, so source counts must be reported alongside the pass rate.
+
+The reports are generated in `reports/` and overwritten by subsequent evaluation runs. The committed baseline evidence is available here:
+
+- [JSON evaluation report](reports/evaluation-results.json) — aggregate and per-language metrics, individual run outcomes, response sources, latency and limitations.
+- [CSV evaluation report](reports/evaluation-results.csv) — individual run data for analysis or presentation.
+
+Use only synthetic fixtures without identifying information. Review reports before sharing or committing them. The evaluator does not export raw vendor notes, raw model responses or API credentials.
+
+### Additional multilingual smoke tests and failover evidence
+
+With the local server running:
+
+```bash
+node test-summary.cjs
+node test-multilingual.cjs
+```
+
+The Malay and Tamil smoke tests each passed seven functional checks in the recorded run (14 total). These checks establish functionality and translation availability, not full linguistic accuracy.
+
+Earlier, separately observed local response times:
 
 | Scenario | Elapsed time |
 | --- | ---: |
@@ -285,32 +394,19 @@ These results are from the team's local terminal and manual testing, not a CI ce
 | Malay, primary model | 7.853 s |
 | Tamil, primary model | 9.145 s |
 | Mean of these three primary-model requests | 9.329 s |
-| Mandarin, simulated primary failure with Gemma fallback (separate run) | 2.453 s |
+| Mandarin, simulated primary failure with Gemma fallback | 2.453 s |
 
-These are individual local API observations, not a controlled model benchmark or production latency guarantee. The fallback timing should not be interpreted as a general speed advantage over the primary model.
+These observations are separate from the 12-request baseline and are not a controlled model benchmark or production latency guarantee. The fallback timing should not be interpreted as a general speed advantage over the primary model.
 
-### Run live smoke tests
+### Expanded evaluation — pending
 
-With the local server running and provider credentials configured, open a second terminal:
-
-```bash
-node test-summary.cjs
-node test-multilingual.cjs
-```
-
-The Malay and Tamil smoke tests each passed seven functional checks in the recorded run. They verify translation availability, not full linguistic accuracy.
-
-### Evaluation dataset
-
-The current repository includes four starter cases in `verification/eval-fixtures.json`. With the server running, invoke the existing evaluation CLI:
+Clement's planned dataset contains 30–50 synthetic cases across Mandarin, Malay and Tamil, including uncertain or contradictory answers, corrections, skipped questions and adversarial inputs. Three runs per case would produce 90–150 requests. Once the team supplies `tests/cases.json`, run:
 
 ```bash
-node verification/run.cjs eval verification/eval-fixtures.json
+node verification/run.cjs eval tests/cases.json
 ```
 
-The evaluator makes three summary requests per case and checks the configured expected statuses, original notes, correction history and prohibited wording. It does not independently grade translation meaning. A template response can satisfy these checks, so report AI usage separately when assessing live model quality.
-
-The team plans to expand the dataset to 30–50 cases, with three runs per case (90–150 requests), and assess translation accuracy with fluent speakers. The final dataset, measured evaluation results and `npm run eval` alias are pending. Do not report a final accuracy percentage before the evaluation is completed.
+Check provider credits before executing the larger dataset; retries may consume additional requests. Preserve the baseline reports separately if needed before rerunning the evaluation. Fluent-speaker assessment of fixed UI text, generated questions and note translations remains required. Do not present baseline metrics as final multilingual translation accuracy.
 
 ## 10. Repository structure
 
@@ -335,26 +431,31 @@ Hackrift/
 │   ├── readAloud.ts                # Browser speech synthesis
 │   ├── status.ts                   # Types, statuses and deterministic read-back
 │   └── strings.ts                  # Fixed multilingual UI labels
-├── scripts/eval.ts                 # Evaluation function
+├── scripts/eval.ts                 # Evaluation metrics and reporting
+├── reports/                        # Committed baseline evaluation evidence
+│   ├── evaluation-results.json
+│   └── evaluation-results.csv
 ├── task/AGENTS.md                  # Team specification and working rules
 ├── verification/
 │   ├── backend.test.cjs
 │   ├── frontend.test.cjs
-│   ├── eval-fixtures.json
+│   ├── eval.test.cjs               # Evaluator regression tests
+│   ├── eval-fixtures.json          # Four baseline synthetic cases
 │   ├── run.cjs
 │   └── test-results.txt
 ├── test-summary.cjs
 ├── test-multilingual.cjs
+├── .env.example                   # Public configuration template (no keys)
+├── .gitignore                     # Excludes local credentials
 ├── package.json
 └── README.md
 ```
-
 
 ## 11. Team
 
 | Member | Contributions |
 | --- | --- |
-| Bo Yu | AI/backend, API integration, guardrails, model failover, frontend integration and verification |
+| Bo Yu | AI/backend, API integration, guardrails, model failover, frontend integration, evaluation engine, automated reporting and verification |
 | Joshua | Frontend design, mobile experience and interaction flow |
 | Clement | Evaluation cases, user testing and claims review |
 | Arshad | Product direction, presentation and demo |
